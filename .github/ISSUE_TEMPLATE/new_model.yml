@@ -1,0 +1,39 @@
+name: New model
+description: Propose a pricing model, surface parameterization or arbitrage check.
+labels: ["model"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Model
+      placeholder: e.g. SABR (Hagan et al. 2002)
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Reference
+      description: The paper or book, with a DOI or link, and the equations you would implement.
+    validations:
+      required: true
+  - type: textarea
+    id: interface
+    attributes:
+      label: Proposed interface
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: How we know it is right
+      description: Published values to match, limits it must reach, properties a test can check.
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: It prices or describes vanilla options (exotics are out of scope).
+          required: true

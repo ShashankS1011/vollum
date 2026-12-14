@@ -1,0 +1,37 @@
+/*
+ * Vollum design tokens, edition two (December 2026).
+ * The single source of truth for color, type and space. The docs theme, the
+ * Matplotlib style (src/vollum/plot/_tokens.py) and the banner script copy these
+ * values; tests/test_plot_style.py checks that they still agree.
+ */
+:root {
+  /* color, light / night */
+  --vl-paper: #F7F5F1;      /* night #120B0E */
+  --vl-panel: #EFEBE4;      /* night #1C1216 */
+  --vl-ink: #16131A;        /* night #EFE9E1 */
+  --vl-muted: #4E4B52;      /* night #ADA5AB */
+  --vl-rule: #D3CBBD;       /* night #3F2F35 */
+  --vl-oxblood: #4A0F1D;    /* night #2B0A13 */
+  --vl-brass: #B89155;      /* night #CDA66A */
+  --vl-gilt: #E2C48F;       /* brass on oxblood */
+  --vl-brass-deep: #7A5C2C; /* lines and text on porcelain; night #CDA66A */
+  --vl-prussian: #1E3A5F;   /* night #8EAFD4 */
+  --vl-signal: #B8301A;     /* night #F06A4A */
+  --vl-ramp: #F3E9DC, #E4CFA9, #CFA46E, #A86A4B, #7E3437, #5B1726, #3B0B18;
+  --vl-diverging: #1E3A5F, #5C7895, #B5C2CF, #F3EEE6, #E9B5A4, #D9775C, #B8301A;
+
+  /* type */
+  --vl-serif: "Source Serif 4", "Source Serif Pro", Charter, Georgia, serif;
+  --vl-serif-headline: 600, opsz 32; /* never the display cut */
+  --vl-ui: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --vl-mono: "IBM Plex Mono", Menlo, Consolas, monospace;
+  --vl-numbers: tabular-nums lining-nums;
+
+  /* space, on an 8px baseline */
+  --vl-space: 8px, 16px, 24px, 40px, 64px, 96px;
+  --vl-measure: 66ch;
+  --vl-max: 1240px;
+  --vl-gutter: 24px;
+  --vl-radius: 0;
+  --vl-rule-width: 1px;
+}

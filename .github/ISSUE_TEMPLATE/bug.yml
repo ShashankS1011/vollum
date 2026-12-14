@@ -1,0 +1,38 @@
+name: Bug
+description: A wrong number, a crash, or behavior that contradicts the docs.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you got, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Smallest code that shows it
+      description: Inputs as literal numbers, please, so we can add them as a test.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Where the expected value comes from
+      description: A textbook, a paper, another library, or a high-precision calculation.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of `python -c "import vollum, numpy, scipy, sys; print(vollum.__version__, numpy.__version__, scipy.__version__, sys.version)"`
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Could this mislead a risk or pricing calculation?
+      options: ["Yes", "No", "Not sure"]
+    validations:
+      required: true

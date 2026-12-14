@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use Vollum in published work, please cite it as below."
+title: "Vollum: volatility surfaces you can trust"
+type: software
+authors:
+  - name: "Srikar Narra"
+license: BSD-3-Clause
+version: 0.1.0.dev0
+repository-code: "https://github.com/SrikarNarra16/vollum"
+keywords:
+  - implied volatility
+  - volatility surface
+  - options
+  - quantitative finance
+references:
+  - type: article
+    title: "Let's Be Rational"
+    authors:
+      - family-names: "Jäckel"
+        given-names: "Peter"
+    journal: "Wilmott"
+    year: 2015
+    volume: 2015
+    issue: 75
+    start: 40
+    end: 53
+    doi: "10.1002/wilm.10395"

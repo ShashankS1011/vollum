@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Environments and tools
+.venv/
+.python-version
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.benchmarks/
+.coverage
+coverage.xml
+htmlcov/
+
+# Fonts are downloaded for the banner script, not committed (see assets/fonts/README.md)
+assets/fonts/*.ttf
+assets/fonts/*.otf
+
+# Editors and systems
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,94 @@
+# Vollum house style for Matplotlib, light edition.
+# Values come from docs/design/tokens.css. Use it through vollum.plot.style(),
+# which also registers the color ramps and switches to the night palette.
+#
+# The rules it encodes (design language, "Charts state the finding in their title"):
+# a sentence as the title, direct labels and no legend boxes, Plex at 14px or more,
+# one hairline per tick on y and none on x, oxblood for the model, ink for the market,
+# brass for one marker, red only for a failure, and series that differ by dash as well
+# as by color.
+
+# --- page ---------------------------------------------------------------------------
+figure.facecolor:    F7F5F1
+figure.edgecolor:    F7F5F1
+figure.figsize:      8, 4.5
+figure.dpi:          100
+figure.titlesize:    17
+figure.titleweight:  semibold
+savefig.facecolor:   F7F5F1
+savefig.edgecolor:   F7F5F1
+savefig.dpi:         200
+savefig.bbox:        tight
+savefig.pad_inches:  0.25
+
+# --- type: Plex for data, 10.5pt = 14px at 100 dpi, never smaller ----------------------
+font.family:         sans-serif
+font.sans-serif:     IBM Plex Sans, Helvetica Neue, Arial, DejaVu Sans
+font.serif:          Source Serif 4, Source Serif Pro, Charter, Georgia, DejaVu Serif
+font.monospace:      IBM Plex Mono, Menlo, Consolas, DejaVu Sans Mono
+font.size:           10.5
+font.weight:         normal
+text.color:          16131A
+axes.unicode_minus:  True
+mathtext.fontset:    dejavuserif
+
+# --- axes -------------------------------------------------------------------------
+axes.facecolor:      F7F5F1
+axes.edgecolor:      16131A
+axes.linewidth:      1
+axes.labelcolor:     4E4B52
+axes.labelsize:      10.5
+axes.labelpad:       8
+axes.titlesize:      15
+axes.titleweight:    semibold
+axes.titlelocation:  left
+axes.titlepad:       14
+axes.titlecolor:     16131A
+axes.spines.top:     False
+axes.spines.right:   False
+axes.spines.left:    False
+axes.spines.bottom:  True
+axes.grid:           True
+axes.grid.axis:      y
+axes.axisbelow:      True
+axes.xmargin:        0.02
+axes.ymargin:        0.08
+axes.formatter.use_mathtext: False
+# Model, market, second series, marker: each differs by dash as well as color.
+axes.prop_cycle:     (cycler('color', ['4A0F1D', '16131A', '1E3A5F', '7A5C2C']) + cycler('linestyle', ['-', '--', ':', '-.']))
+
+grid.color:          D3CBBD
+grid.linewidth:      0.8
+grid.linestyle:      -
+
+# --- ticks ------------------------------------------------------------------------
+xtick.color:         4E4B52
+ytick.color:         4E4B52
+xtick.labelcolor:    4E4B52
+ytick.labelcolor:    4E4B52
+xtick.labelsize:     10.5
+ytick.labelsize:     10.5
+xtick.direction:     out
+xtick.major.size:    4
+xtick.major.width:   1
+xtick.minor.visible: False
+ytick.major.size:    0
+ytick.major.pad:     6
+ytick.minor.visible: False
+
+# --- marks: lines at least 1.25px, markers at least 5px ----------------------------
+lines.linewidth:     2
+lines.markersize:    5
+lines.solid_capstyle: butt
+lines.dash_capstyle: butt
+patch.linewidth:     0
+patch.facecolor:     B89155
+scatter.edgecolors:  face
+errorbar.capsize:    0
+hist.bins:           auto
+
+# --- no legend boxes: label lines in place -----------------------------------------
+legend.frameon:      False
+legend.fontsize:     10.5
+legend.labelcolor:   4E4B52
+legend.handlelength: 2.4
