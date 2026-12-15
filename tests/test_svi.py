@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 
 import mpmath as mp
@@ -206,3 +207,85 @@ def test_fit_svi_refuses_an_expired_smile() -> None:
     )
     with pytest.raises(ValueError, match="not after the valuation"):
         vl.fit_svi(late)
+
+
+# --- Natural SVI ------------------------------------------------------------------------
+
+
+def _mp_natural_w(nat: vl.NaturalSVI, k: mp.mpf) -> mp.mpf:
+    x = mp.mpf(nat.zeta) * (k - mp.mpf(nat.mu))
+    rho = mp.mpf(nat.rho)
+    return mp.mpf(nat.delta) + mp.mpf(nat.omega) / 2 * (
+        1 + rho * x + mp.sqrt((x + rho) ** 2 + 1 - rho**2)
+    )
+
+
+def test_natural_svi_validation_and_json_round_trip() -> None:
+    with pytest.raises(ValueError, match="omega must not be negative"):
+        vl.NaturalSVI(delta=0.0, mu=0.0, rho=0.0, omega=-0.1, zeta=1.0)
+    with pytest.raises(ValueError, match="zeta must be positive"):
+        vl.NaturalSVI(delta=0.0, mu=0.0, rho=0.0, omega=0.1, zeta=0.0)
+    with pytest.raises(ValueError, match="rho must be strictly between"):
+        vl.NaturalSVI(delta=0.0, mu=0.0, rho=1.0, omega=0.1, zeta=1.0)
+    with pytest.raises(ValueError, match="must be finite"):
+        vl.NaturalSVI(delta=math.nan, mu=0.0, rho=0.0, omega=0.1, zeta=1.0)
+
+    nat = vl.NaturalSVI(delta=0.01, mu=-0.05, rho=-0.4, omega=0.04, zeta=2.5)
+    rebuilt = vl.NaturalSVI.from_dict(json.loads(json.dumps(nat.to_dict())))
+    assert rebuilt == nat
+
+
+def test_natural_svi_matches_raw_and_high_precision() -> None:
+    nat = vl.NaturalSVI(delta=0.005, mu=0.03, rho=-0.55, omega=0.04, zeta=3.2)
+    raw = nat.to_raw()
+    got = nat.total_variance(K)
+    np.testing.assert_allclose(got, raw.total_variance(K), rtol=1e-14, atol=0.0)
+    for k_val, w_val in zip(K, got, strict=True):
+        want = float(_mp_natural_w(nat, mp.mpf(float(k_val))))
+        assert w_val == pytest.approx(want, rel=1e-14, abs=0.0)
+
+
+@settings(max_examples=100)
+@given(
+    b=st.floats(0.02, 0.6),
+    rho=st.floats(-0.9, 0.9),
+    m=st.floats(-0.3, 0.2),
+    sigma=st.floats(0.03, 0.5),
+    min_variance=st.floats(0.003, 0.1),
+)
+def test_raw_to_natural_and_back_preserves_parameters(
+    b: float, rho: float, m: float, sigma: float, min_variance: float
+) -> None:
+    b = min(b, 1.99 / (1.0 + abs(rho)))
+    a = min_variance - b * sigma * math.sqrt(1.0 - rho * rho)
+    raw = vl.RawSVI(a=a, b=b, rho=rho, m=m, sigma=sigma)
+    round_trip = vl.NaturalSVI.from_raw(raw).to_raw()
+    for name in ("a", "b", "rho", "m", "sigma"):
+        assert getattr(round_trip, name) == pytest.approx(getattr(raw, name), rel=1e-12, abs=1e-14)
+
+
+@settings(max_examples=60)
+@given(
+    rho=st.floats(-0.95, 0.95),
+    share=st.floats(0.05, 1.0),
+    gamma=st.floats(0.0, 0.5),
+    heston=st.booleans(),
+    theta=st.floats(1e-3, 0.5),
+)
+def test_natural_svi_cross_checks_ssvi_smile(
+    rho: float, share: float, gamma: float, heston: bool, theta: float
+) -> None:
+    phi: vl.PowerLawPhi | vl.HestonLikePhi
+    if heston:
+        phi = vl.HestonLikePhi(lam=(1.0 + abs(rho)) / 4.0 / share)
+    else:
+        phi = vl.PowerLawPhi(eta=2.0 * share / (1.0 + abs(rho)), gamma=gamma)
+    ssvi = vl.SSVI(rho=rho, phi=phi)
+    nat_raw = vl.NaturalSVI(
+        delta=0.0, mu=0.0, rho=rho, omega=theta, zeta=float(phi(theta))
+    ).to_raw()
+    ssvi_raw = ssvi.smile(theta)
+    for name in ("a", "b", "rho", "m", "sigma"):
+        assert getattr(nat_raw, name) == pytest.approx(
+            getattr(ssvi_raw, name), rel=1e-14, abs=1e-15
+        )

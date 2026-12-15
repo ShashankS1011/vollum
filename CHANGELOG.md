@@ -6,7 +6,9 @@ Every change a user could notice is listed here. The format follows
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- `NaturalSVI` parameterization and exact conversions to and from `RawSVI`.
 
 ## 0.1.0
 
