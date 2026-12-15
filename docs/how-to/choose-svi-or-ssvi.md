@@ -66,6 +66,43 @@ pd.DataFrame(
 ).set_index("expiry")
 ```
 
+The same comparison in Polars:
+
+```{code-cell} ipython3
+import polars as pl
+
+pl.DataFrame(
+    {
+        "expiry": [str(s.expiry)[:10] for s in smiles],
+        "quotes": [s.n_quotes for s in smiles],
+        "SVI": [round(100 * s.rmse, 3) for s in smiles],
+        "SSVI": [round(100 * ssvi_rmse(s.expiry), 3) for s in smiles],
+    }
+)
+```
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+cmp_pd = pd.DataFrame(
+    {
+        "expiry": [str(s.expiry)[:10] for s in smiles],
+        "quotes": [s.n_quotes for s in smiles],
+        "SVI": [round(100 * s.rmse, 3) for s in smiles],
+        "SSVI": [round(100 * ssvi_rmse(s.expiry), 3) for s in smiles],
+    }
+)
+cmp_pl = pl.DataFrame(
+    {
+        "expiry": [str(s.expiry)[:10] for s in smiles],
+        "quotes": [s.n_quotes for s in smiles],
+        "SVI": [round(100 * s.rmse, 3) for s in smiles],
+        "SSVI": [round(100 * ssvi_rmse(s.expiry), 3) for s in smiles],
+    }
+)
+for col in ("expiry", "quotes", "SVI", "SSVI"):
+    assert cmp_pl[col].to_list() == cmp_pd[col].tolist()
+```
+
 ## Check the arbitrage
 
 Each SVI smile passes its own butterfly check, but the smiles were fitted without

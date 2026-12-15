@@ -238,6 +238,8 @@ def test_jump_wings_matches_independent_smile_formulas() -> None:
 )
 def test_jump_wings_edge_cases_round_trip(raw: vl.RawSVI) -> None:
     rebuilt = vl.JumpWingsSVI.from_raw(raw, 0.5).to_raw()
+    # Recovering sigma divides (v - v_min) near the smile minimum and scales sqrt(1 - rho^2),
+    # which loses a few digits relative to raw inputs near m = 0 or |rho| -> 1.
     for name in ("a", "b", "rho", "m", "sigma"):
         assert getattr(rebuilt, name) == pytest.approx(getattr(raw, name), rel=1e-11, abs=1e-14)
 
@@ -270,6 +272,9 @@ def test_raw_to_jump_wings_and_back_preserves_parameters(
     a = min_variance - b * sigma * math.sqrt(1.0 - rho * rho)
     raw = vl.RawSVI(a=a, b=b, rho=rho, m=m, sigma=sigma)
     jw = vl.JumpWingsSVI.from_raw(raw, 0.5)
+    # Exclude smiles whose minimum lies practically at ATM (near-zero skew |psi| <= 1e-4 or
+    # v - v_min <= 1e-3 * v): Lemma 3.2 becomes underdetermined at psi = 0 and subtracting v_min
+    # from v in float64 loses several digits near the minimum, leaving ~1e-11 round-trip accuracy.
     assume(abs(jw.psi) > 1e-4 and jw.v - jw.v_min > 1e-3 * jw.v)
     round_trip = jw.to_raw()
     for name in ("a", "b", "rho", "m", "sigma"):

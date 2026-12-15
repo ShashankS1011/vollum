@@ -40,7 +40,7 @@ from vollum.black import (
 )
 from vollum.chain import CleaningReport, OptionChain
 from vollum.density import Density
-from vollum.forward import ForwardCurve, forwards
+from vollum.forward import ForwardCurve, ParityReport, check_parity, forwards
 from vollum.iv import (
     ImpliedVolError,
     ImpliedVols,
@@ -68,6 +68,7 @@ __all__ = [
     "ImpliedVols",
     "JumpWingsSVI",
     "OptionChain",
+    "ParityReport",
     "PowerLawPhi",
     "RawSVI",
     "SSVISurface",
@@ -79,6 +80,7 @@ __all__ = [
     "black_scholes_greeks",
     "black_scholes_price",
     "check_calendar",
+    "check_parity",
     "durrleman_g",
     "fit_ssvi",
     "fit_svi",

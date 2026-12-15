@@ -84,6 +84,28 @@ import vollum.plot
 show(lambda dark: vollum.plot.smile(smile, vols, dark=dark))
 ```
 
+## The jump-wings parameterization
+
+Traders rarely quote raw SVI constants directly; they monitor at-the-money volatility,
+skew and wing slopes. Gatheral and Jacquier (2014, equation 3.5) express the same smile
+at expiry {math}`t` in five directly observable quantities derived from {math}`w(k)`:
+
+| Parameter | What it measures |
+| --- | --- |
+| {math}`v` | annualized ATM variance {math}`w(0) / t` |
+| {math}`\psi` | ATM skew {math}`w'(0) / (2\sqrt{w(0)})` |
+| {math}`p` | dimensionless left wing slope {math}`b(1 - \rho) / \sqrt{w(0)}` |
+| {math}`c` | dimensionless right wing slope {math}`b(1 + \rho) / \sqrt{w(0)}` |
+| {math}`v_{\min}` | minimum annualized variance on the smile {math}`\min_k w(k) / t` |
+
+{class}`~vollum.JumpWingsSVI` converts between these observables and {class}`~vollum.RawSVI`
+via Lemma 3.2 (provided {math}`\psi \neq 0` so the curvature is uniquely determined):
+
+```{code-cell} ipython3
+jw = vl.JumpWingsSVI.from_raw(smile.params, smile.time)
+jw
+```
+
 ## Butterfly arbitrage
 
 A butterfly spread, long a call at {math}`K - h` and at {math}`K + h` and short two at
