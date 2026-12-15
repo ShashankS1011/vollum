@@ -141,6 +141,9 @@ that a longer option is worth less than a shorter one. That is calendar arbitrag
 - {func}`~vollum.fit_svi` fits one expiry and returns an {class}`~vollum.SVISmile`.
 - {class}`~vollum.RawSVI` is the parameterization on its own: total variance,
   derivatives, {math}`g`, and the butterfly check.
+- {class}`~vollum.JumpWingsSVI` converts between raw SVI and annualized ATM variance
+  {math}`v`, ATM skew {math}`\psi`, scaled wing slopes {math}`(p, c)` and minimum
+  variance {math}`v_{\min}` (Gatheral and Jacquier, 2014, equation 3.5 and Lemma 3.2).
 - {func}`~vollum.durrleman_g` computes {math}`g` for any smile, given {math}`w`,
   {math}`w'` and {math}`w''`.
 
