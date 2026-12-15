@@ -78,3 +78,17 @@ import json
 record = fresh.report.to_dict()
 print(json.dumps({key: record[key] for key in ("n_quotes", "n_kept", "counts")}, indent=2))
 ```
+
+## Check put–call parity after cleaning
+
+A clean chain can still have a call–put pair that disagrees with the expiry forward by
+more than its own bid–ask band. Fit the forward curve and inspect the residuals with
+{func}`~vollum.check_parity`:
+
+```{code-cell} ipython3
+import vollum as vl
+
+curve = vl.forwards(fresh)
+parity = vl.check_parity(fresh, curve)
+print(parity)
+```

@@ -6,7 +6,9 @@ Every change a user could notice is listed here. The format follows
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- `check_parity` and `ParityReport` to report call–put pairs whose bid–ask parity band excludes `D(F - K)`.
 
 ## 0.1.0
 
