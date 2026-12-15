@@ -36,6 +36,25 @@ vols = vl.implied_vol(chain, vl.forwards(chain))
 surface = vl.fit_ssvi(vols)
 ```
 
+If your quotes are already in a Polars frame, pass them straight to
+{meth}`~vollum.OptionChain.from_frame` and continue with the same calls:
+
+```{code-cell} ipython3
+import polars as pl
+
+quotes_pl = sample_chain().to_frame("polars")
+chain_pl = vl.OptionChain.from_frame(quotes_pl, valuation=chain.valuation).clean()
+vols_pl = vl.implied_vol(chain_pl, vl.forwards(chain_pl))
+vols_pl.to_frame("polars").select("expiry", "strike", "kind", "vol").head(5)
+```
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+import numpy as np
+
+np.testing.assert_allclose(vols_pl.vol, vols.vol, equal_nan=True)
+```
+
 {func}`~vollum.plot.smile` draws a fitted smile with the quotes it was fitted to, each
 with a bar from the bid's vol to the ask's:
 
