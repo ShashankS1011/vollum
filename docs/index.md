@@ -12,6 +12,7 @@ myst:
 
 getting-started/install
 getting-started/quickstart
+getting-started/quickstart-polars
 tutorial/raw-chain-to-surface
 guide/surface-from-scratch
 how-to/index

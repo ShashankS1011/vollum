@@ -130,6 +130,8 @@ show(lambda dark: vollum.plot.density(density, dark=dark))
 
 ## Next
 
+- [Quickstart with Polars](quickstart-polars.md) runs the same chain through SSVI using
+  Polars only.
 - The [tutorial](../tutorial/raw-chain-to-surface.ipynb) takes the same chain slowly and
   shows what goes wrong when smiles are fitted one expiry at a time.
 - [Building an arbitrage-free surface from scratch](../guide/surface-from-scratch.md)
