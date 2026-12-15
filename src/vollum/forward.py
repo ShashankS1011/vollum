@@ -36,6 +36,7 @@ References:
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -54,7 +55,7 @@ from vollum._typing import ArrayLike, BoolArray, FloatArray, IntArray, read_only
 if TYPE_CHECKING:
     from vollum.chain import OptionChain
 
-__all__ = ["ForwardCurve", "forwards"]
+__all__ = ["ForwardCurve", "ParityReport", "check_parity", "forwards"]
 
 _BAND_FLOOR = 1e-8
 """Smallest half band, relative to the strike, so a locked pair cannot dominate."""
@@ -154,6 +155,103 @@ class ForwardCurve:
         return "\n".join([head, *rows])
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class ParityReport:
+    r"""Call–put pairs whose bid–ask parity band excludes :math:`D(F - K)`.
+
+    For European options at the same expiry and strike, Stoll (1969) put–call parity
+    requires
+
+    .. math::
+
+        C^{\text{bid}} - P^{\text{ask}} \;\le\; D\,(F - K) \;\le\; C^{\text{ask}} - P^{\text{bid}}.
+
+    Attributes:
+        n_pairs: Total call–put pairs checked (strikes with both a call and a put quote).
+        expiry: Expiry of each failing pair, in chronological then strike order.
+        strike: Strike of each failing pair.
+        call_row: Row of each failing call quote in the data the chain was built from.
+        put_row: Row of each failing put quote in the data the chain was built from.
+        gap: Signed distance from :math:`D(F - K)` to the nearer edge of the parity band
+            in price units: positive when :math:`C^{\text{bid}} - P^{\text{ask}} > D(F - K)`,
+            negative when :math:`C^{\text{ask}} - P^{\text{bid}} < D(F - K)`.
+        tolerance: Allowed excursion outside the parity band, in price units.
+
+    References:
+        Stoll, H. R. (1969). The relationship between put and call option prices.
+        *Journal of Finance*, 24(5), 801–824.
+        https://doi.org/10.1111/j.1540-6261.1969.tb01694.x
+    """
+
+    n_pairs: int
+    expiry: DatetimeArray
+    strike: FloatArray
+    call_row: IntArray
+    put_row: IntArray
+    gap: FloatArray
+    tolerance: float = 0.0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "n_pairs", int(self.n_pairs))
+        object.__setattr__(self, "expiry", read_only(as_datetime_array(self.expiry)))
+        for name in ("strike", "gap"):
+            object.__setattr__(
+                self, name, read_only(np.asarray(getattr(self, name), dtype=np.float64))
+            )
+        for name in ("call_row", "put_row"):
+            object.__setattr__(
+                self, name, read_only(np.asarray(getattr(self, name), dtype=np.int64))
+            )
+        tol = float(self.tolerance)
+        if not math.isfinite(tol) or tol < 0.0:
+            raise ValueError(f"tolerance must be finite and non-negative; got {tol}.")
+        object.__setattr__(self, "tolerance", tol)
+        shapes = {
+            self.expiry.shape,
+            self.strike.shape,
+            self.call_row.shape,
+            self.put_row.shape,
+            self.gap.shape,
+        }
+        if len(shapes) != 1 or self.gap.ndim != 1:
+            raise ValueError("expiry, strike, call_row, put_row and gap must have one entry each.")
+
+    @property
+    def ok(self) -> bool:
+        """``True`` when no pair lies outside its parity band beyond ``tolerance``."""
+        return int(self.gap.size) == 0
+
+    def to_dict(self) -> dict[str, Any]:
+        """The report as plain Python types, ready for JSON. Dates are ISO 8601 strings."""
+        return {
+            "n_pairs": self.n_pairs,
+            "ok": self.ok,
+            "tolerance": self.tolerance,
+            "expiry": [iso(e) for e in self.expiry],
+            "strike": self.strike.tolist(),
+            "call_row": self.call_row.tolist(),
+            "put_row": self.put_row.tolist(),
+            "gap": self.gap.tolist(),
+        }
+
+    def __repr__(self) -> str:
+        return f"ParityReport(n_pairs={self.n_pairs}, n_failed={self.gap.size})"
+
+    def __str__(self) -> str:
+        n_bad = int(self.gap.size)
+        head = f"Checked {self.n_pairs:,} pairs."
+        if n_bad == 0:
+            return head + " None lie outside their parity band."
+        verb = "lies" if n_bad == 1 else "lie"
+        lines = [
+            f"  {iso(e)}  K={k:.6g}  call row {cr}, put row {pr}  gap={g:+.6g}"
+            for e, k, cr, pr, g in zip(
+                self.expiry, self.strike, self.call_row, self.put_row, self.gap, strict=True
+            )
+        ]
+        return "\n".join([f"{head} {n_bad:,} {verb} outside their parity band:", *lines])
+
+
 def forwards(chain: OptionChain, *, rate: float | None = None) -> ForwardCurve:
     r"""Forward and discount factor per expiry, from put–call parity.
 
@@ -224,17 +322,99 @@ def forwards(chain: OptionChain, *, rate: float | None = None) -> ForwardCurve:
     )
 
 
-def _pairs(
-    chain: OptionChain, expiries: DatetimeArray
-) -> tuple[IntArray, FloatArray, FloatArray, FloatArray]:
-    """Group index, strike, call-minus-put mid and half parity band for each pair."""
+def check_parity(
+    chain: OptionChain,
+    curve: ForwardCurve,
+    *,
+    tolerance: float = 0.0,
+) -> ParityReport:
+    r"""Pairs whose parity band does not contain :math:`D(F - K)` at their expiry.
+
+    For European options only, put–call parity (Stoll, 1969) implies that every strike
+    quoted with both a call and a put satisfies
+
+    .. math::
+
+        C^{\text{bid}} - P^{\text{ask}} \;\le\; D\,(F - K) \;\le\; C^{\text{ask}} - P^{\text{bid}},
+
+    with :math:`F` and :math:`D` from ``curve.at(expiry)``. Unpaired quotes and quotes
+    missing a finite bid or ask are skipped. A pair fails when :math:`D(F - K)` lies
+    outside the band by more than ``tolerance`` (in price units); ``gap`` is the signed
+    distance in price units from :math:`D(F - K)` to the nearer edge of the band.
+
+    Args:
+        chain: The quotes, preferably cleaned first with :meth:`OptionChain.clean`.
+        curve: A forward curve giving ``F`` and ``D`` per expiry.
+        tolerance: Allowed excursion outside the parity band, in price units.
+
+    Returns:
+        A :class:`ParityReport` listing any failing pairs and their signed gaps.
+
+    Raises:
+        ValueError: if ``tolerance`` is negative or non-finite, or if the chain quotes
+            the same expiry, strike and kind more than once. Clean it first.
+
+    References:
+        Stoll, H. R. (1969). The relationship between put and call option prices.
+        *Journal of Finance*, 24(5), 801–824.
+        https://doi.org/10.1111/j.1540-6261.1969.tb01694.x
+    """
+    tol = float(tolerance)
+    if not math.isfinite(tol) or tol < 0.0:
+        raise ValueError(f"tolerance must be finite and non-negative; got {tol}.")
+    exp_s, strike, put_bid, put_ask, call_bid, call_ask, put_row, call_row, _, _, _, _ = (
+        _match_pairs(chain)
+    )
+    expiry = exp_s.astype("datetime64[s]")
+    forward, discount = curve.at(expiry)
+    target = discount * (forward - strike)
+    low = call_bid - put_ask
+    high = call_ask - put_bid
+    gap = np.where(target < low, low - target, np.where(target > high, high - target, 0.0))
+    finite = np.isfinite(target)
+    bad = finite & (np.abs(gap) > tol)
+    return ParityReport(
+        n_pairs=int(np.count_nonzero(finite)),
+        expiry=expiry[bad],
+        strike=strike[bad],
+        call_row=call_row[bad],
+        put_row=put_row[bad],
+        gap=gap[bad],
+        tolerance=tol,
+    )
+
+
+def _match_pairs(
+    chain: OptionChain,
+) -> tuple[
+    IntArray,
+    FloatArray,
+    FloatArray,
+    FloatArray,
+    FloatArray,
+    FloatArray,
+    IntArray,
+    IntArray,
+    FloatArray,
+    FloatArray,
+    FloatArray,
+    FloatArray,
+]:
+    """Matched put–call pairs sorted by (expiry, strike), checking for duplicates."""
     usable = np.isfinite(chain.bid) & np.isfinite(chain.ask) & ~np.isnat(chain.expiry)
     exp = chain.expiry[usable].astype(np.int64)
     k, kind = chain.strike[usable], chain.kind[usable]
+    bid, ask = chain.bid[usable], chain.ask[usable]
     mid, spread = chain.mid[usable], chain.spread[usable]
+    row = chain.row[usable]
 
     order = np.lexsort((kind, k, exp))  # puts (-1) sort before calls (+1)
-    exp, k, kind, mid, spread = exp[order], k[order], kind[order], mid[order], spread[order]
+    exp = exp[order]
+    k, kind = k[order], kind[order]
+    bid, ask = bid[order], ask[order]
+    mid, spread = mid[order], spread[order]
+    row = row[order]
+
     same_key = (exp[1:] == exp[:-1]) & (k[1:] == k[:-1])
     if np.any(same_key & (kind[1:] == kind[:-1])):
         raise ValueError(
@@ -243,10 +423,32 @@ def _pairs(
         )
     put_then_call = np.flatnonzero(same_key & (kind[:-1] < 0.0) & (kind[1:] > 0.0))
     put, call = put_then_call, put_then_call + 1
-    group = np.searchsorted(expiries.astype(np.int64), exp[call]).astype(np.int64)
-    strike = k[call]
-    diff = mid[call] - mid[put]
-    band = 0.5 * (np.abs(spread[call]) + np.abs(spread[put]))
+    return (
+        exp[call],
+        k[call],
+        bid[put],
+        ask[put],
+        bid[call],
+        ask[call],
+        row[put],
+        row[call],
+        mid[put],
+        mid[call],
+        spread[put],
+        spread[call],
+    )
+
+
+def _pairs(
+    chain: OptionChain, expiries: DatetimeArray
+) -> tuple[IntArray, FloatArray, FloatArray, FloatArray]:
+    """Group index, strike, call-minus-put mid and half parity band for each pair."""
+    exp_s, strike, _, _, _, _, _, _, put_mid, call_mid, put_spread, call_spread = _match_pairs(
+        chain
+    )
+    group = np.searchsorted(expiries.astype(np.int64), exp_s).astype(np.int64)
+    diff = call_mid - put_mid
+    band = 0.5 * (np.abs(call_spread) + np.abs(put_spread))
     band = np.maximum(band, _BAND_FLOOR * strike)
     return group, strike, diff, band
 
