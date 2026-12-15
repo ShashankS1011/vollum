@@ -4,13 +4,19 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Callable
 
 import mpmath as mp
 import numpy as np
+import numpy.typing as npt
 import pytest
+from hypothesis import assume, given
+from hypothesis import strategies as st
+from scipy.integrate import quad
 from scipy.stats import lognorm
 
 import vollum as vl
+from vollum.density import default_strikes, density_from_smile
 
 from .test_arbitrage import VOGT
 
@@ -115,3 +121,125 @@ def test_density_is_checked_and_reads_well() -> None:
     data = json.loads(json.dumps(density.to_dict()))
     assert data["strike"] == [90.0, 100.0, 110.0]
     assert data["expiry"] == "2027-07-16"
+
+
+# --- Arbitrage-free density conservation properties -------------------------------------
+
+_FORWARD = 100.0
+# scipy.integrate.quad integrates both moments to ~1e-11–1e-10 when tails decay well below
+# the critical wing slope of 2, so 1e-8 provides ~2 orders of magnitude margin over quad's
+# ~1e-10 error estimate without masking tail leakage.
+_INTEGRAL_ATOL = 1e-8
+
+
+@st.composite
+def arbitrage_free_svi(draw: st.DrawFn) -> vl.RawSVI:
+    """Draw raw SVI parameters whose wing slopes are strictly below 2 and arbitrage-free."""
+    b_raw = draw(st.floats(0.02, 0.8))
+    rho = draw(st.floats(-0.9, 0.9))
+    m = draw(st.floats(-0.3, 0.2))
+    sigma = draw(st.floats(0.03, 0.5))
+    min_variance = draw(st.floats(0.005, 0.1))
+
+    # Keep both wing slopes b * (1 +/- rho) strictly below 2 so tails are integrable.
+    b = min(b_raw, 1.8 / (1.0 + abs(rho)))
+    a = min_variance - b * sigma * math.sqrt(1.0 - rho * rho)
+    return vl.RawSVI(a=a, b=b, rho=rho, m=m, sigma=sigma)
+
+
+def _assert_density_integrates_and_matches_trapezoid(
+    forward: float,
+    derivatives: Callable[
+        [npt.NDArray[np.float64]],
+        tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]],
+    ],
+    density: vl.Density,
+) -> None:
+    def eval_point(k: float, moment: int) -> float:
+        # Past |k| > 600, strike = forward * exp(k) overflows IEEE float64 while
+        # sub-critical wing densities have decayed far below floating-point underflow.
+        if abs(k) > 600.0:
+            return 0.0
+        strike = forward * math.exp(k)
+        strike_arr = np.array([strike], dtype=np.float64)
+        k_arr = np.array([k], dtype=np.float64)
+        pdf_arr, _ = density_from_smile(strike_arr, forward, *derivatives(k_arr))
+        pdf_val = float(pdf_arr[0])
+        if pdf_val == 0.0 or not math.isfinite(pdf_val):
+            return 0.0
+        # Change of variables dK = K dk gives K * q(K) for total probability and
+        # K * (K * q(K)) for the forward mean (without squaring large strikes).
+        prob_density = strike * pdf_val
+        return prob_density if moment == 0 else strike * prob_density
+
+    prob, prob_err = quad(
+        eval_point, -np.inf, np.inf, args=(0,), epsabs=1e-10, epsrel=1e-10, limit=200
+    )
+    mean, mean_err = quad(
+        eval_point, -np.inf, np.inf, args=(1,), epsabs=1e-8, epsrel=1e-10, limit=200
+    )
+    assert abs(prob - 1.0) <= max(_INTEGRAL_ATOL, 10.0 * prob_err)
+    assert abs(mean - forward) <= max(_INTEGRAL_ATOL * forward, 10.0 * mean_err)
+
+    # Halve log-moneyness spacing on the 401-strike default grid to estimate trapezoid error.
+    k_grid = np.log(density.strike / forward)
+    fine_k = np.linspace(float(k_grid[0]), float(k_grid[-1]), 2 * k_grid.size - 1)
+    fine_strikes = forward * np.exp(fine_k)
+    fine_pdf, _ = density_from_smile(fine_strikes, forward, *derivatives(fine_k))
+    trap_coarse = float(np.trapezoid(density.pdf, density.strike))
+    trap_fine = float(np.trapezoid(fine_pdf, fine_strikes))
+    # Composite trapezoid error scales as O(h^2), so |I_h - I| ~= (4/3) * |I_{h/2} - I_h|.
+    trap_err_est = (4.0 / 3.0) * abs(trap_fine - trap_coarse)
+    cdf_mass = float(density.cdf[-1] - density.cdf[0])
+    assert abs(cdf_mass - trap_coarse) <= 2.0 * trap_err_est + 1e-11
+
+
+@given(params=arbitrage_free_svi())
+def test_density_integrates_to_one_and_has_the_forward_as_its_mean(params: vl.RawSVI) -> None:
+    """SVI density integrates to 1 and has mean F (Breeden & Litzenberger, 1978)."""
+    assume(max(params.wing_slopes) < 2.0)
+    assume(params.check_arbitrage(forward=_FORWARD).ok)
+    smile = _smile(params, forward=_FORWARD)
+    strikes = default_strikes(_FORWARD, params.derivatives)
+    density = smile.density(strikes)
+    assert density.ok
+    _assert_density_integrates_and_matches_trapezoid(_FORWARD, params.derivatives, density)
+
+
+@given(
+    rho=st.floats(-0.9, 0.9),
+    share=st.floats(0.05, 0.9),
+    gamma=st.floats(0.0, 0.5),
+    heston=st.booleans(),
+    theta=st.floats(0.01, 0.3),
+)
+def test_ssvi_density_integrates_to_one_and_has_the_forward_as_its_mean(
+    rho: float,
+    share: float,
+    gamma: float,
+    heston: bool,
+    theta: float,
+) -> None:
+    """SSVI density integrates to 1 and has mean F (Breeden & Litzenberger, 1978)."""
+    phi: vl.PowerLawPhi | vl.HestonLikePhi
+    if heston:
+        phi = vl.HestonLikePhi(lam=(1.0 + abs(rho)) / 4.0 / share)
+    else:
+        phi = vl.PowerLawPhi(eta=2.0 * share / (1.0 + abs(rho)), gamma=gamma)
+    ssvi = vl.SSVI(rho=rho, phi=phi)
+    assert ssvi.free_of_static_arbitrage
+    smile_params = ssvi.smile(theta)
+    assume(max(smile_params.wing_slopes) < 1.9)
+
+    expiry = np.datetime64("2027-07-16", "s")
+    surface = vl.SSVISurface(
+        valuation="2027-01-15",
+        expiry=[expiry],
+        forward=[_FORWARD],
+        discount=[0.98],
+        theta=[theta],
+        params=ssvi,
+    )
+    density = surface.density(expiry)
+    assert density.ok
+    _assert_density_integrates_and_matches_trapezoid(_FORWARD, smile_params.derivatives, density)
