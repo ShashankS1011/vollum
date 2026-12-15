@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import datetime as dt
+import subprocess
+import sys
 
 import numpy as np
 import pandas as pd
@@ -367,3 +369,46 @@ def test_cleaning_partitions_the_quotes(quotes: list[tuple[str, float, str, floa
     assert again.row.tolist() == clean.row.tolist()
     assert again.report is not None
     assert again.report.rows.tolist() == report.rows.tolist()
+
+
+def test_polars_quickstart_never_imports_pandas() -> None:
+    script = """
+import datetime as dt
+import sys
+from importlib import resources
+
+sys.modules["pandas"] = None
+
+import numpy as np
+import polars as pl
+
+import vollum as vl
+from vollum.data import SAMPLE_VALUATION, sample_chain
+
+path = resources.files("vollum.data") / "sample_chain.csv"
+frame = pl.read_csv(path, try_parse_dates=True)
+chain = vl.OptionChain.from_frame(frame, valuation=SAMPLE_VALUATION)
+expected = sample_chain()
+
+assert np.array_equal(chain.strike, expected.strike)
+assert np.array_equal(chain.kind, expected.kind)
+assert np.array_equal(chain.bid, expected.bid)
+assert np.array_equal(chain.ask, expected.ask)
+assert np.array_equal(chain.expiry, expected.expiry)
+
+clean = chain.clean(max_age=dt.timedelta(minutes=15))
+curve = vl.forwards(clean)
+vols = vl.implied_vol(clean, curve)
+surface = vl.fit_ssvi(vols)
+assert surface.vol(4800.0, "2027-05-21") > 0.0
+
+out = clean.to_frame(backend="polars")
+assert isinstance(out, pl.DataFrame)
+assert out.columns == ["expiry", "strike", "kind", "bid", "ask", "updated", "row"]
+assert len(out) == len(clean)
+assert sys.modules.get("pandas") is None
+"""
+    proc = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, check=False
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout

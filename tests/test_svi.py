@@ -280,12 +280,12 @@ def test_natural_svi_cross_checks_ssvi_smile(
         phi = vl.HestonLikePhi(lam=(1.0 + abs(rho)) / 4.0 / share)
     else:
         phi = vl.PowerLawPhi(eta=2.0 * share / (1.0 + abs(rho)), gamma=gamma)
-    ssvi = vl.SSVI(rho=rho, phi=phi)
-    nat_raw = vl.NaturalSVI(
-        delta=0.0, mu=0.0, rho=rho, omega=theta, zeta=float(phi(theta))
-    ).to_raw()
-    ssvi_raw = ssvi.smile(theta)
-    for name in ("a", "b", "rho", "m", "sigma"):
-        assert getattr(nat_raw, name) == pytest.approx(
-            getattr(ssvi_raw, name), rel=1e-14, abs=1e-15
-        )
+    phi_t = float(phi(theta))
+    nat = vl.NaturalSVI(delta=0.0, mu=0.0, rho=rho, omega=theta, zeta=phi_t)
+    # Direct SSVI total variance formula (Gatheral & Jacquier, 2014):
+    # w(k, theta) = (theta / 2) * (1 + rho * phi * k + sqrt((phi * k + rho)^2 + 1 - rho^2)).
+    ssvi_w = (
+        0.5 * theta * (1.0 + rho * phi_t * K + np.sqrt((phi_t * K + rho) ** 2 + 1.0 - rho * rho))
+    )
+    np.testing.assert_allclose(nat.total_variance(K), ssvi_w, rtol=1e-14, atol=1e-15)
+    np.testing.assert_allclose(nat.to_raw().total_variance(K), ssvi_w, rtol=1e-14, atol=1e-15)

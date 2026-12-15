@@ -63,6 +63,29 @@ stale_rows = fresh.report.dropped("stale")
 chain.to_frame().iloc[stale_rows][["expiry", "strike", "kind", "bid", "ask", "updated"]]
 ```
 
+With Polars, pass `"polars"` to {meth}`~vollum.OptionChain.to_frame` (the default is
+`"pandas"`):
+
+```{code-cell} ipython3
+import polars as pl
+
+chain.to_frame("polars")[stale_rows.tolist()].select(
+    "expiry", "strike", "kind", "bid", "ask", "updated"
+)
+```
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+stale_pd = chain.to_frame().iloc[stale_rows][
+    ["expiry", "strike", "kind", "bid", "ask", "updated"]
+]
+stale_pl = chain.to_frame("polars")[stale_rows.tolist()].select(
+    "expiry", "strike", "kind", "bid", "ask", "updated"
+)
+for col in ("strike", "kind", "bid", "ask"):
+    assert stale_pl[col].to_list() == stale_pd[col].tolist()
+```
+
 Cleaning a chain that is already clean adds to the same report, so the report always
 describes the chain as it was first built.
 
@@ -77,4 +100,18 @@ import json
 
 record = fresh.report.to_dict()
 print(json.dumps({key: record[key] for key in ("n_quotes", "n_kept", "counts")}, indent=2))
+```
+
+## Check put–call parity after cleaning
+
+A clean chain can still have a call–put pair that disagrees with the expiry forward by
+more than its own bid–ask band. Fit the forward curve and inspect the residuals with
+{func}`~vollum.check_parity`:
+
+```{code-cell} ipython3
+import vollum as vl
+
+curve = vl.forwards(fresh)
+parity = vl.check_parity(fresh, curve)
+print(parity)
 ```

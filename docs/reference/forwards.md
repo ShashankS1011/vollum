@@ -20,3 +20,13 @@ The forward and discount factor for each expiry, read from put–call parity.
 ```{eval-rst}
 .. autoclass:: ForwardCurve
 ```
+
+## Checking parity
+
+```{eval-rst}
+.. autofunction:: check_parity
+```
+
+```{eval-rst}
+.. autoclass:: ParityReport
+```
