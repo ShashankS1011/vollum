@@ -147,7 +147,7 @@ def arbitrage_free_svi(draw: st.DrawFn) -> vl.RawSVI:
     return vl.RawSVI(a=a, b=b, rho=rho, m=m, sigma=sigma)
 
 
-def _assert_density_integrates_and_matches_trapezoid(
+def _assert_density_integrates_and_matches_cdf(
     forward: float,
     derivatives: Callable[
         [npt.NDArray[np.float64]],
@@ -165,7 +165,8 @@ def _assert_density_integrates_and_matches_trapezoid(
         k_arr = np.array([k], dtype=np.float64)
         pdf_arr, _ = density_from_smile(strike_arr, forward, *derivatives(k_arr))
         pdf_val = float(pdf_arr[0])
-        if pdf_val == 0.0 or not math.isfinite(pdf_val):
+        assert math.isfinite(pdf_val), (k, pdf_val)
+        if pdf_val == 0.0:
             return 0.0
         # Change of variables dK = K dk gives K * q(K) for total probability and
         # K * (K * q(K)) for the forward mean (without squaring large strikes).
@@ -181,17 +182,14 @@ def _assert_density_integrates_and_matches_trapezoid(
     assert abs(prob - 1.0) <= max(_INTEGRAL_ATOL, 10.0 * prob_err)
     assert abs(mean - forward) <= max(_INTEGRAL_ATOL * forward, 10.0 * mean_err)
 
-    # Halve log-moneyness spacing on the 401-strike default grid to estimate trapezoid error.
-    k_grid = np.log(density.strike / forward)
-    fine_k = np.linspace(float(k_grid[0]), float(k_grid[-1]), 2 * k_grid.size - 1)
-    fine_strikes = forward * np.exp(fine_k)
-    fine_pdf, _ = density_from_smile(fine_strikes, forward, *derivatives(fine_k))
-    trap_coarse = float(np.trapezoid(density.pdf, density.strike))
-    trap_fine = float(np.trapezoid(fine_pdf, fine_strikes))
-    # Composite trapezoid error scales as O(h^2), so |I_h - I| ~= (4/3) * |I_{h/2} - I_h|.
-    trap_err_est = (4.0 / 3.0) * abs(trap_fine - trap_coarse)
+    # Compare CDF increment over the grid range against direct quad integration of the PDF.
+    k_lo = float(math.log(density.strike[0] / forward))
+    k_hi = float(math.log(density.strike[-1] / forward))
+    range_mass, range_err = quad(
+        eval_point, k_lo, k_hi, args=(0,), epsabs=1e-12, epsrel=1e-12, limit=200
+    )
     cdf_mass = float(density.cdf[-1] - density.cdf[0])
-    assert abs(cdf_mass - trap_coarse) <= 2.0 * trap_err_est + 1e-11
+    assert abs(cdf_mass - range_mass) <= max(1e-12, 10.0 * range_err)
 
 
 @given(params=arbitrage_free_svi())
@@ -203,7 +201,7 @@ def test_density_integrates_to_one_and_has_the_forward_as_its_mean(params: vl.Ra
     strikes = default_strikes(_FORWARD, params.derivatives)
     density = smile.density(strikes)
     assert density.ok
-    _assert_density_integrates_and_matches_trapezoid(_FORWARD, params.derivatives, density)
+    _assert_density_integrates_and_matches_cdf(_FORWARD, params.derivatives, density)
 
 
 @given(
@@ -242,4 +240,4 @@ def test_ssvi_density_integrates_to_one_and_has_the_forward_as_its_mean(
     )
     density = surface.density(expiry)
     assert density.ok
-    _assert_density_integrates_and_matches_trapezoid(_FORWARD, smile_params.derivatives, density)
+    _assert_density_integrates_and_matches_cdf(_FORWARD, smile_params.derivatives, density)
