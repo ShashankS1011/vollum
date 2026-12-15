@@ -8,6 +8,8 @@ Every change a user could notice is listed here. The format follows
 
 ### Added
 
+- Third-order Greeks (`speed`, `zomma`, `color`, `ultima`) in `Greeks`,
+  `black76_greeks` and `black_scholes_greeks`.
 - A quickstart that uses Polars only.
 
 ## 0.1.0
