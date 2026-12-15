@@ -6,7 +6,9 @@ Every change a user could notice is listed here. The format follows
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- A quickstart that uses Polars only.
 
 ## 0.1.0
 
