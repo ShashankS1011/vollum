@@ -8,6 +8,7 @@ Every change a user could notice is listed here. The format follows
 
 ### Added
 
+- Polars versions of the how-to examples.
 - A quickstart that uses Polars only.
 
 ## 0.1.0
