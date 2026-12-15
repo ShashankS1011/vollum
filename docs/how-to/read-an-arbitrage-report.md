@@ -121,6 +121,34 @@ failing = [pair for pair in calendar.pairs if not pair.ok]
 [(str(p.earlier)[:10], str(p.later)[:10], p.intervals) for p in failing]
 ```
 
+Or inspect all consecutive expiry pairs as a Polars table:
+
+```{code-cell} ipython3
+import polars as pl
+
+pl.DataFrame(
+    {
+        "earlier": [str(p.earlier)[:10] for p in calendar.pairs],
+        "later": [str(p.later)[:10] for p in calendar.pairs],
+        "ok": [p.ok for p in calendar.pairs],
+        "min_gap": [round(p.min_gap, 6) for p in calendar.pairs],
+    }
+)
+```
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+cal_table = pl.DataFrame(
+    {
+        "earlier": [str(p.earlier)[:10] for p in calendar.pairs],
+        "later": [str(p.later)[:10] for p in calendar.pairs],
+        "ok": [p.ok for p in calendar.pairs],
+        "min_gap": [round(p.min_gap, 6) for p in calendar.pairs],
+    }
+)
+assert cal_table.filter(~pl.col("ok")).height == len(failing)
+```
+
 An interval that ends at infinity means the gap keeps growing in that wing: the later
 smile's wing is less steep than the earlier one's, and no amount of distance will put
 them back in order.
