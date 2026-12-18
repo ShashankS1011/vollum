@@ -291,7 +291,6 @@ class RawSVI:
 
 
 @dataclass(frozen=True, slots=True)
-<<<<<<< HEAD
 class JumpWingsSVI:
     r"""Gatheral and Jacquier's jump-wings SVI smile parameterization.
 
