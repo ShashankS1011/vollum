@@ -8,8 +8,7 @@ Every change a user could notice is listed here. The format follows
 
 ### Added
 
-- Third-order Greeks (`speed`, `zomma`, `color`, `ultima`) in `Greeks`,
-  `black76_greeks` and `black_scholes_greeks`.
+- `NaturalSVI` parameterization and exact conversions to and from `RawSVI`.
 - `check_parity` and `ParityReport` to report call–put pairs whose bid–ask parity band excludes `D(F - K)`.
 - Polars versions of the how-to examples.
 - A quickstart that uses Polars only.

@@ -84,6 +84,33 @@ import vollum.plot
 show(lambda dark: vollum.plot.smile(smile, vols, dark=dark))
 ```
 
+## The natural parameterization
+
+Gatheral and Jacquier (2014, lemma 3.1) rewrite the same hyperbola in five parameters
+whose link to [SSVI](ssvi.md) is immediate:
+
+$$
+w(k) = \Delta + \frac{\omega}{2}\left(1 + \zeta\,\rho\,(k - \mu)
+     + \sqrt{\left(\zeta\,(k - \mu) + \rho\right)^2 + 1 - \rho^2}\right).
+$$
+
+| Parameter | What it does |
+| --- | --- |
+| {math}`\Delta` | minimum total variance baseline (shifts the smile up or down; {math}`\Delta \ge 0`) |
+| {math}`\mu` | horizontal translation of the smile |
+| {math}`\rho` | wing correlation / skew tilt ({math}`|\rho| < 1`), shared directly with SSVI |
+| {math}`\omega` | overall at-the-money variance scale ({math}`\omega > 0`) |
+| {math}`\zeta` | curvature / slope scaling ({math}`\zeta > 0`) |
+
+When {math}`\Delta = \mu = 0`, {math}`\omega = \theta` and {math}`\zeta = \varphi(\theta)`,
+the formula reduces straight to SSVI. {class}`~vollum.NaturalSVI` converts back and
+forth to {class}`~vollum.RawSVI`:
+
+```{code-cell} ipython3
+nat = vl.NaturalSVI.from_raw(smile.params)
+nat
+```
+
 ## Butterfly arbitrage
 
 A butterfly spread, long a call at {math}`K - h` and at {math}`K + h` and short two at
@@ -141,6 +168,9 @@ that a longer option is worth less than a shorter one. That is calendar arbitrag
 - {func}`~vollum.fit_svi` fits one expiry and returns an {class}`~vollum.SVISmile`.
 - {class}`~vollum.RawSVI` is the parameterization on its own: total variance,
   derivatives, {math}`g`, and the butterfly check.
+- {class}`~vollum.NaturalSVI` converts losslessly to and from {class}`~vollum.RawSVI`
+  via Lemma 3.1 of Gatheral and Jacquier (2014). SSVI is the special case where
+  {math}`\Delta = \mu = 0`, {math}`\omega = \theta` and {math}`\zeta = \varphi(\theta)`.
 - {func}`~vollum.durrleman_g` computes {math}`g` for any smile, given {math}`w`,
   {math}`w'` and {math}`w''`.
 

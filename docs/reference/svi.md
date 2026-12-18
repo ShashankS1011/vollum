@@ -26,3 +26,7 @@ A raw SVI smile for one expiry, its fit, and the parameters behind it.
 ```{eval-rst}
 .. autoclass:: RawSVI
 ```
+
+```{eval-rst}
+.. autoclass:: NaturalSVI
+```
