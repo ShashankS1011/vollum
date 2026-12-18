@@ -65,7 +65,7 @@ from vollum._dates import (
 from vollum._typing import ArrayLike, FloatArray, IntArray, as_float_array, read_only
 from vollum.arbitrage import CalendarReport, SurfaceReport, calendar_pair
 from vollum.density import Density, default_strikes, density_from_smile
-from vollum.svi import RawSVI
+from vollum.svi import NaturalSVI, RawSVI
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -292,15 +292,9 @@ class SSVI:
         theta = float(theta)
         if not theta > 0.0:
             raise ValueError(f"theta must be positive; got {theta}.")
-        phi = float(self.phi(theta))
-        rho = self.rho
-        return RawSVI(
-            a=0.5 * theta * (1.0 - rho * rho),
-            b=0.5 * theta * phi,
-            rho=rho,
-            m=-rho / phi,
-            sigma=math.sqrt(1.0 - rho * rho) / phi,
-        )
+        return NaturalSVI(
+            delta=0.0, mu=0.0, rho=self.rho, omega=theta, zeta=float(self.phi(theta))
+        ).to_raw()
 
     @property
     def free_of_static_arbitrage(self) -> bool:

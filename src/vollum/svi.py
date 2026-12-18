@@ -60,7 +60,7 @@ from vollum.density import Density, default_strikes, density_from_smile
 if TYPE_CHECKING:
     from vollum.iv import ImpliedVols
 
-__all__ = ["JumpWingsSVI", "RawSVI", "SVISmile", "fit_svi"]
+__all__ = ["JumpWingsSVI", "NaturalSVI", "RawSVI", "SVISmile", "fit_svi"]
 
 _SLOPE_LIMIT = MAX_WING_SLOPE * (1.0 - 1e-6)
 """Steepest wing a fit may return: just inside Lee's bound, so it passes the check."""
@@ -291,6 +291,7 @@ class RawSVI:
 
 
 @dataclass(frozen=True, slots=True)
+<<<<<<< HEAD
 class JumpWingsSVI:
     r"""Gatheral and Jacquier's jump-wings SVI smile parameterization.
 
@@ -392,6 +393,96 @@ class JumpWingsSVI:
         sigma = radius * math.sqrt(1.0 - beta * beta)
         a = w_min - b * sigma * math.sqrt(1.0 - rho * rho)
         return RawSVI(a=a, b=b, rho=rho, m=m, sigma=sigma)
+
+
+@dataclass(frozen=True, slots=True)
+class NaturalSVI:
+    r"""Gatheral and Jacquier's natural SVI smile parameterization.
+
+    Writes total implied variance at log-moneyness :math:`k = \ln(K/F)` as
+
+    .. math::
+
+        w(k) = \Delta + \frac{\omega}{2}\left(
+            1 + \zeta\rho(k - \mu) + \sqrt{(\zeta(k - \mu) + \rho)^2 + 1 - \rho^2}
+        \right),
+
+    following Lemma 3.1 of Gatheral and Jacquier (2014). SSVI is the special case
+    :math:`\Delta = \mu = 0`, :math:`\omega = \theta` and :math:`\zeta = \varphi(\theta)`.
+
+    Attributes:
+        delta: Total-variance level shift :math:`\Delta` (not an option delta).
+        mu: Horizontal location parameter :math:`\mu` in log-moneyness.
+        rho: Skew parameter :math:`\rho`, strictly between -1 and 1.
+        omega: Total-variance scale :math:`\omega` (not negative).
+        zeta: Wing/curvature scale :math:`\zeta` (positive).
+    """
+
+    delta: float
+    mu: float
+    rho: float
+    omega: float
+    zeta: float
+
+    def __post_init__(self) -> None:
+        for name in ("delta", "mu", "rho", "omega", "zeta"):
+            value = float(getattr(self, name))
+            if not math.isfinite(value):
+                raise ValueError(f"Natural SVI parameter {name} must be finite, not {value}.")
+            object.__setattr__(self, name, value)
+        if self.omega < 0.0:
+            raise ValueError(f"Natural SVI parameter omega must not be negative; got {self.omega}.")
+        if self.zeta <= 0.0:
+            raise ValueError(f"Natural SVI parameter zeta must be positive; got {self.zeta}.")
+        if not -1.0 < self.rho < 1.0:
+            raise ValueError(
+                f"Natural SVI parameter rho must be strictly between -1 and 1; got {self.rho}."
+            )
+
+    def total_variance(self, log_moneyness: ArrayLike) -> FloatArray:
+        r"""Total implied variance :math:`w(k)`."""
+        shifted = self.zeta * (as_float_array(log_moneyness) - self.mu)
+        root = np.hypot(shifted + self.rho, math.sqrt(1.0 - self.rho * self.rho))
+        return np.asarray(
+            self.delta + 0.5 * self.omega * (1.0 + self.rho * shifted + root),
+            dtype=np.float64,
+        )
+
+    def to_raw(self) -> RawSVI:
+        """Convert to :class:`RawSVI` using Gatheral and Jacquier's Lemma 3.1."""
+        complement = math.sqrt(1.0 - self.rho * self.rho)
+        return RawSVI(
+            a=self.delta + 0.5 * self.omega * (1.0 - self.rho * self.rho),
+            b=0.5 * self.omega * self.zeta,
+            rho=self.rho,
+            m=self.mu - self.rho / self.zeta,
+            sigma=complement / self.zeta,
+        )
+
+    @classmethod
+    def from_raw(cls, raw: RawSVI) -> NaturalSVI:
+        """Convert a :class:`RawSVI` smile to natural parameters via Lemma 3.1."""
+        complement = math.sqrt(1.0 - raw.rho * raw.rho)
+        zeta = complement / raw.sigma
+        omega = 2.0 * raw.b / zeta
+        mu = raw.m + raw.rho / zeta
+        delta = raw.a - 0.5 * omega * (1.0 - raw.rho * raw.rho)
+        return cls(delta=delta, mu=mu, rho=raw.rho, omega=omega, zeta=zeta)
+
+    def to_dict(self) -> dict[str, float]:
+        """The parameters as a dictionary, ready for JSON."""
+        return {
+            "delta": self.delta,
+            "mu": self.mu,
+            "rho": self.rho,
+            "omega": self.omega,
+            "zeta": self.zeta,
+        }
+
+    @classmethod
+    def from_dict(cls, params: dict[str, float]) -> NaturalSVI:
+        """Rebuild a smile from :meth:`to_dict` output."""
+        return cls(**{name: params[name] for name in ("delta", "mu", "rho", "omega", "zeta")})
 
 
 @dataclass(frozen=True, slots=True, repr=False)

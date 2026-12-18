@@ -30,3 +30,7 @@ A raw SVI smile for one expiry, its fit, and the parameters behind it.
 ```{eval-rst}
 .. autoclass:: JumpWingsSVI
 ```
+
+```{eval-rst}
+.. autoclass:: NaturalSVI
+```
