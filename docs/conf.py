@@ -106,6 +106,7 @@ if os.environ.get("VOLLUM_DOCS_OFFLINE"):
         (r"py:.*", r"(numpy|scipy|matplotlib|datetime|pathlib|collections)\..*")
     ]
 intersphinx_timeout = 30
+suppress_warnings = ["intersphinx.external"]
 
 # -- MyST and notebooks ----------------------------------------------------------------
 myst_enable_extensions = ["dollarmath", "amsmath", "colon_fence", "deflist", "attrs_inline"]
