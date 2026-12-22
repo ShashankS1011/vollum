@@ -8,8 +8,6 @@ Every change a user could notice is listed here. The format follows
 
 ### Added
 
-### Added
-
 - Third-order Greeks (`speed`, `zomma`, `color`, `ultima`) in `Greeks`, `black76_greeks` and `black_scholes_greeks` (#8).
 - `JumpWingsSVI` parameterization and conversions to and from `RawSVI`.
 - `NaturalSVI` parameterization and exact conversions to and from `RawSVI`.
