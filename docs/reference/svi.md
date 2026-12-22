@@ -22,6 +22,10 @@ A raw SVI smile for one expiry, its fit, and the parameters behind it.
 ```
 
 ```{eval-rst}
+.. autodata:: vollum.svi.MIN_SPREAD_WIDTH
+```
+
+```{eval-rst}
 .. autoclass:: SVISmile
 ```
 
