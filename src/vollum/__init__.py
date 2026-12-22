@@ -49,12 +49,14 @@ from vollum.iv import (
     implied_vol_black_scholes,
     normalized_implied_vol,
 )
+from vollum.sabr import SABR
 from vollum.ssvi import SSVI, HestonLikePhi, PowerLawPhi, SSVISurface, fit_ssvi
 from vollum.svi import JumpWingsSVI, NaturalSVI, RawSVI, SVISmile, fit_svi
 
 __version__ = "0.1.0"
 
 __all__ = [
+    "SABR",
     "SSVI",
     "ButterflyReport",
     "CalendarPair",

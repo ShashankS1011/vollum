@@ -8,6 +8,7 @@ Every change a user could notice is listed here. The format follows
 
 ### Added
 
+- `SABR` model with Hagan et al. (2002) Black-76 implied volatility (`SABR.vol`), parameter validation, and `to_dict`/`from_dict`.
 - `JumpWingsSVI` parameterization and conversions to and from `RawSVI`.
 - `NaturalSVI` parameterization and exact conversions to and from `RawSVI`.
 - `check_parity` and `ParityReport` to report call–put pairs whose bid–ask parity band excludes `D(F - K)`.
