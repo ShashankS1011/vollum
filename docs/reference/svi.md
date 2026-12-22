@@ -18,6 +18,10 @@ A raw SVI smile for one expiry, its fit, and the parameters behind it.
 ```
 
 ```{eval-rst}
+.. autofunction:: quote_weights
+```
+
+```{eval-rst}
 .. autoclass:: SVISmile
 ```
 
