@@ -9,6 +9,8 @@ from pathlib import Path
 
 import matplotlib as mpl
 
+import vollum
+
 README = Path(__file__).resolve().parents[1] / "README.md"
 BLOCK = re.compile(r"```python\n(.*?)```", re.DOTALL)
 
@@ -40,3 +42,16 @@ def test_readme_examples_run_and_print_what_they_promise() -> None:
             exec(compile(code, str(README), "exec"), namespace)
     promised = [line for code in blocks for line in _printed(code)]
     assert printed.getvalue().splitlines() == promised
+
+
+def test_readme_banner_shows_the_package_version() -> None:
+    """The banner's edition is the version's major and minor; re-render when they change."""
+    version = re.match(r"(\d+)\.(\d+)", vollum.__version__)
+    assert version is not None
+    for name in ("hero-light.svg", "hero-dark.svg"):
+        svg = (README.parent / "assets" / "readme" / name).read_text(encoding="utf-8")
+        edition = re.search(r'<svg data-edition="([^"]+)"', svg)
+        assert edition is not None, name
+        assert edition[1] == f"{version[1]}.{version[2]}", (
+            f"{name} shows edition {edition[1]}; run scripts/render_readme_art.py"
+        )
