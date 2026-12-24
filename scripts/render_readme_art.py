@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -34,6 +35,17 @@ from vollum.data import sample_chain
 ROOT = Path(__file__).resolve().parents[1]
 FONTS = ROOT / "assets" / "fonts"
 OUT = ROOT / "assets" / "readme"
+
+
+def edition() -> str:
+    """Major and minor of the package's version, such as ``0.3`` for ``0.3.0.dev0``."""
+    found = re.match(r"(\d+)\.(\d+)", vollum.__version__)
+    if found is None:
+        raise SystemExit(f"Can't read a version from {vollum.__version__!r}.")
+    return f"{found[1]}.{found[2]}"
+
+
+EDITION = edition()
 
 SERIF = FONTS / "SourceSerif4-Semibold.ttf"
 SERIF_TEXT = FONTS / "SourceSerif4-Regular.ttf"
@@ -233,7 +245,7 @@ def hero(edition: str) -> str:
     )
     body.append(
         text(
-            "BSD 3-Clause · Pre-release · Edition 0.1",
+            f"BSD 3-Clause · Pre-release · Edition {EDITION}",
             SANS,
             13,
             1216,
@@ -338,7 +350,9 @@ def hero(edition: str) -> str:
             delay=2.4,
         )
     )
-    return _svg(w, h, "Vollum: arbitrage-free volatility surfaces in a few lines of Python", body)
+    svg = _svg(w, h, "Vollum: arbitrage-free volatility surfaces in a few lines of Python", body)
+    # The lettering is outlines, so record the edition where tests/test_readme.py can read it.
+    return svg.replace("<svg ", f'<svg data-edition="{EDITION}" ', 1)
 
 
 STEPS = (
@@ -364,7 +378,7 @@ def pipeline(edition: str) -> str:
     )
     body.append(
         text(
-            "Solid brass is built and tested. All seven work today; version 0.1 adds the docs and the release.",
+            "Solid brass is built and tested. All seven work today.",
             SANS,
             15,
             64,

@@ -41,6 +41,9 @@ stop before the upload, so a release starts from a build that has already passed
    `pip install vollum==0.1.0` in a fresh environment.
 5. Open the next cycle: set the version to the next one with `.dev0` on the end,
    for example `0.2.0.dev0`, and start a new *Unreleased* section in the changelog.
+   Then run `uv run --group art python scripts/render_readme_art.py` (fonts as in
+   `assets/fonts/README.md`) so the README banner shows the new edition; a test
+   fails until it does.
 
 PyPI never accepts the same version twice, so a mistake found after upload is fixed
 with a new patch release, not by replacing files.
